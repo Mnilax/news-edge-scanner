@@ -1,0 +1,15 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "news-edge-scanner"
+version = "0.1.0"
+description = "AI news-to-edge scanner — prediction markets + LLM fair probability estimation"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["anthropic>=0.30.0","httpx>=0.27.0","typer>=0.12.0","rich>=13.0.0","pydantic>=2.0.0","python-dotenv>=1.0.0"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/edge"]
