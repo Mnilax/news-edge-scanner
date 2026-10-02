@@ -1,11 +1,13 @@
 """Edge calculation — pure functions."""
 from __future__ import annotations
-from edge.models import Market, FairEstimate, EdgeResult
+
+from edge.models import EdgeResult, FairEstimate, Market
+
 
 def calculate_edge(market: Market, estimate: FairEstimate) -> EdgeResult:
     """Calculate edge between fair estimate and market price."""
     edge = estimate.probability - market.yes_price
-    direction = "underpriced" if edge > 0 else "overpriced"
+    direction = "underpriced" if edge > 0 else "overpriced" if edge < 0 else "fair"
     return EdgeResult(
         market=market, estimate=estimate,
         edge=round(abs(edge), 4),

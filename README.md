@@ -11,7 +11,7 @@ Pulls live prediction markets (Kalshi, Polymarket) + recent news, uses LLM to es
 
 ## Features
 
-- **Multi-source markets** — Kalshi REST + Polymarket CLOB clients
+- **Multi-source markets** — public Kalshi REST + Polymarket Gamma clients
 - **LLM estimation** — structured JSON output (probability, confidence, reasoning, evidence)
 - **Edge calculation** — pure functions: |fair − market|, direction, Kelly sizing
 - **Rich terminal UI** — ranked table with color-coded edge direction
@@ -33,11 +33,10 @@ cp .env.example .env
 Add to `.env`:
 ```
 ANTHROPIC_API_KEY=sk-ant-...        # Required — LLM fair-value estimation
-KALSHI_API_KEY=...                   # Optional — live Kalshi markets
-POLYMARKET_API_KEY=...               # Optional — live Polymarket markets
+BRAVE_SEARCH_API_KEY=...            # Required — recent news context
 ```
 
-Without market API keys, use `--dry-run` to demo with sample data.
+Public market data requires no keys. Live scans use the configured Anthropic and Brave accounts; their normal API charges and quotas apply. `--dry-run` uses bundled examples without network requests. The default model is `claude-sonnet-4-6`, the [documented replacement](https://platform.claude.com/docs/en/about-claude/model-deprecations) for retired Sonnet 4. `ANTHROPIC_MODEL` overrides it; availability depends on the account.
 
 ### 2. Scan for edges
 
@@ -49,33 +48,32 @@ python -m edge.cli scan --category ai --min-edge 0.05
 python -m edge.cli scan --dry-run
 
 # All categories
-python -m edge.cli scan --min-edge 0.03
+python -m edge.cli scan --category all --min-edge 0.03 --limit 10
 ```
 
 ### Example Output
 
 ```
-Edge Scanner — AI Category
+Scanning ai markets (min edge: 0.05)
+Dry run — using sample data
 
-  #  Market                           Source    Mkt    Fair   Edge   Dir.  Kelly
-  1  GPT-5 released before Oct 2025   Kalshi   0.32   0.55  +0.23   BUY  14.2%
-  2  EU AI Act enforced by 2026       Poly     0.78   0.62  −0.16  SELL   8.1%
-  3  Claude passes bar exam 90%+      Kalshi   0.45   0.58  +0.13   BUY   6.9%
-
-5 markets | min edge: 0.05 | Kelly fractions assume $10K bankroll
+Market                                   Price  Fair P  Edge   Dir         Conf
+Will GPT-5 be released by Dec 2026?         72%     85%   13.0%  underpriced 70%
 ```
 
 ## How It Works
 
 1. **Fetch markets** — pulls active markets from Kalshi and/or Polymarket APIs
-2. **Gather context** — retrieves recent news related to each market question
+2. **Gather context** — retrieves up to five news articles from the past week through [Brave News Search](https://api-dashboard.search.brave.com/app/documentation/news-search/get-started), retaining title, excerpt, and source URL
 3. **LLM estimation** — sends market question + news context to Claude, requesting a structured response: estimated probability, confidence level, key evidence, reasoning
-4. **Edge calculation** — `edge = fair_estimate − market_price`, direction (BUY if underpriced, SELL if overpriced), Kelly criterion for position sizing
+4. **Edge calculation** — display `abs(fair_estimate − market_price)` with underpriced, overpriced, or fair direction
 5. **Rank & display** — results sorted by absolute edge, displayed in a color-coded terminal table
 
-### Kelly Criterion
+Each source fetches one bounded market page. `--category ai` filters question keywords; `--category all` disables this filter, and other values match question text. `--limit` bounds each source page and the number of LLM estimates (default 10, maximum 100); this is not a complete market inventory. A failed market source is reported and the other can continue. News or estimation failures exit nonzero without substituting fabricated evidence or a default fair probability. Empty news results are passed explicitly as missing evidence.
 
-Kelly fraction = `edge / odds` — the theoretically optimal bet size. Displayed as a guide; real position sizing should use fractional Kelly (¼ or ½) to account for estimation error.
+### Experimental Kelly Helper
+
+The library's `kelly_fraction` helper computes `(edge × confidence / odds) × bankroll_fraction`, clamped to 0–0.1. This is a simplified heuristic, is not displayed by the CLI, and does not establish an optimal or suitable position size.
 
 ## Architecture
 
@@ -88,7 +86,7 @@ src/edge/
 ├── news.py             # News context fetcher
 └── markets/
     ├── kalshi.py        # Kalshi REST API client
-    └── polymarket.py    # Polymarket CLOB client
+    └── polymarket.py    # Polymarket Gamma client
 ```
 
 ## Roadmap

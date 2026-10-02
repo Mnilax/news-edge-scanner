@@ -1,13 +1,14 @@
 """Data models for markets and estimates."""
 from __future__ import annotations
+
 from pydantic import BaseModel, Field
-from datetime import datetime
+
 
 class Market(BaseModel):
     id: str
     question: str
-    yes_price: float = Field(ge=0, le=1)
-    volume: float = 0
+    yes_price: float = Field(ge=0, le=1, allow_inf_nan=False)
+    volume: float = Field(default=0, ge=0, allow_inf_nan=False)
     close_date: str = ""
     url: str = ""
     source: str = ""
